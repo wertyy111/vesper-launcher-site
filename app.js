@@ -1,7 +1,7 @@
 (() => {
   const RELEASE_FALLBACK_VERSION = 'v1.0.79';
-  const LATEST_RELEASE_DOWNLOAD_BASE = 'https://github.com/wertyy111/Vesper-Launcher/releases/latest/download';
-  const LATEST_RELEASE_API = 'https://api.github.com/repos/wertyy111/Vesper-Launcher/releases/latest';
+  const LATEST_RELEASE_DOWNLOAD_BASE = 'https://github.com/wertyy111/Vesper-Launcher-Releases/releases/latest/download';
+  const LATEST_RELEASE_API = 'https://api.github.com/repos/wertyy111/Vesper-Launcher-Releases/releases/latest';
 
   const fallbackAssets = {
     'windows-exe': `${LATEST_RELEASE_DOWNLOAD_BASE}/VesperLauncher-windows-amd64.exe`,
