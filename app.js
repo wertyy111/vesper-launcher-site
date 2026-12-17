@@ -1,20 +1,24 @@
 (() => {
-  const RELEASE_FALLBACK_VERSION = 'v1.0.79';
+  const RELEASE_FALLBACK_VERSION = 'v1.0.81';
   const LATEST_RELEASE_DOWNLOAD_BASE = 'https://github.com/wertyy111/Vesper-Launcher-Releases/releases/latest/download';
-  const LATEST_RELEASE_API = 'https://api.github.com/repos/wertyy111/Vesper-Launcher-Releases/releases/latest';
+  const LATEST_MANIFEST_URL = `${LATEST_RELEASE_DOWNLOAD_BASE}/manifest.json`;
+  const RELEASES_LIST_API = 'https://api.github.com/repos/wertyy111/Vesper-Launcher-Releases/releases?per_page=6';
 
   const fallbackAssets = {
     'windows-exe': `${LATEST_RELEASE_DOWNLOAD_BASE}/VesperLauncher-windows-amd64.exe`,
     'windows-zip': `${LATEST_RELEASE_DOWNLOAD_BASE}/VesperLauncher-windows-amd64.zip`,
     'darwin-arm64': `${LATEST_RELEASE_DOWNLOAD_BASE}/VesperLauncher-darwin-arm64.dmg`,
     'darwin-amd64': `${LATEST_RELEASE_DOWNLOAD_BASE}/VesperLauncher-darwin-amd64.dmg`,
+    'darwin-zip': `${LATEST_RELEASE_DOWNLOAD_BASE}/VesperLauncher-darwin-arm64.zip`,
     'linux-appimage': `${LATEST_RELEASE_DOWNLOAD_BASE}/VesperLauncher-linux-amd64.AppImage`,
-    'linux-deb': `${LATEST_RELEASE_DOWNLOAD_BASE}/vesper-launcher_1.0.79_amd64.deb`,
+    'linux-deb': `${LATEST_RELEASE_DOWNLOAD_BASE}/vesper-launcher_1.0.81_amd64.deb`,
     'linux-bin': `${LATEST_RELEASE_DOWNLOAD_BASE}/VesperLauncher-linux-amd64`,
     'linux-tgz': `${LATEST_RELEASE_DOWNLOAD_BASE}/VesperLauncher-linux-amd64.tar.gz`,
   };
 
   let activeReleaseTag = RELEASE_FALLBACK_VERSION;
+  let activeReleaseDate = '';
+  let cachedNewsItems = null;
 
   const translations = {
     ru: {
@@ -22,7 +26,9 @@
       'a11y.skip': 'Перейти к содержимому',
       'nav.overview': 'Обзор',
       'nav.features': 'Возможности',
+      'nav.news': 'Новости',
       'nav.download': 'Скачать',
+      'hero.platforms': 'Windows, macOS и Linux',
       'hero.title': 'Minecraft,\nбез лишнего шума.',
       'hero.subtitle':
         'Лёгкий лаунчер на Go с интерфейсом Liquid Glass, автообновлением перед запуском, облачными скинами и поддержкой модов в один клик.',
@@ -50,14 +56,32 @@
         'Автоустановка Vanilla, Fabric, Forge, NeoForge и OptiFine, включая встроенный патчер OptiFine 1.16.5 и подбор нужной версии Java.',
       'features.f3.title': 'Аккаунты, скины и друзья',
       'features.f3.desc':
-        'Облачный профиль Vesper на Cloudflare Workers с синхронизацией скинов, системой друзей, а также вход через Microsoft OAuth и Ely.by.',
-      'features.f4.title': 'Моды и открытый код',
+        'Облачный профиль Vesper на Cloudflare Workers с синхронизацией скинов, системой друзей, подключением к миру и входом через Microsoft OAuth.',
+      'features.f4.title': 'Моды и сборки',
       'features.f4.desc':
-        'Встроенный каталог Modrinth и CurseForge для модов, ресурс-паков и шейдеров. Исходный код доступен на GitHub только для просмотра (All Rights Reserved).',
+        'Встроенный каталог Modrinth и CurseForge для модов, ресурс-паков и шейдеров. Автоматический подбор зависимостей и импорт готовых сборок.',
+      'news.heading': 'Новости и обновления',
+      'news.subtitle':
+        'Актуальный журнал релизов и изменений — обновляется автоматически из официального канала Vesper.',
+      'news.syncing': 'Синхронизация релизов…',
+      'news.synced': 'Актуально',
+      'specs.s1.kicker': 'Архитектура',
+      'specs.s1.title': 'Нативный Go + WebView',
+      'specs.s1.desc':
+        'Никакого Electron и лишних мегабайт в оперативной памяти. Лаунчер стартует за доли секунды и не нагружает систему во время игры.',
+      'specs.s2.kicker': 'Java и библиотеки',
+      'specs.s2.title': 'Автоподбор окружения',
+      'specs.s2.desc':
+        'Автоматическая загрузка нужной версии Java (8, 17, 21) под выбранную версию Minecraft и проверка целостности файлов перед запуском.',
+      'specs.s3.kicker': 'Сеть и скины',
+      'specs.s3.title': 'Совместная игра',
+      'specs.s3.desc':
+        'Список друзей, быстрое подключение к миру и собственная система скинов Vesper без сторонних костылей.',
       'download.title': 'Готовы к запуску?',
       'download.desc':
-        'Выберите свою платформу. Автоматические обновления и встроенная проверка Java уже внутри.',
+        'Выберите свою платформу и удобный формат. Автоматические обновления и встроенная проверка Java уже внутри.',
       'download.allReleases': 'Все релизы на GitHub →',
+      'download.btn.download': 'Скачать',
       'footer.disclaimer': 'Не является официальным продуктом Mojang.',
       'footer.mist': 'Эффект:',
       'footer.mistOn': 'вкл',
@@ -68,7 +92,9 @@
       'a11y.skip': 'Skip to content',
       'nav.overview': 'Overview',
       'nav.features': 'Features',
+      'nav.news': 'News',
       'nav.download': 'Download',
+      'hero.platforms': 'Windows, macOS & Linux',
       'hero.title': 'Minecraft,\nstripped to essentials.',
       'hero.subtitle':
         'Lightweight Go launcher with Liquid Glass visuals, startup auto-updates, cloud skins, and one-click mod installation.',
@@ -96,14 +122,32 @@
         'Built-in Vanilla, Fabric, Forge, NeoForge, and OptiFine installer, including an automated OptiFine 1.16.5 patcher and Java version matching.',
       'features.f3.title': 'Accounts, skins & friends',
       'features.f3.desc':
-        'Vesper cloud profiles backed by Cloudflare Workers with skin sync and friends list, alongside Microsoft OAuth and Ely.by support.',
-      'features.f4.title': 'Mods & open source',
+        'Vesper cloud profiles backed by Cloudflare Workers with skin sync, friends list, world join, and Microsoft OAuth login.',
+      'features.f4.title': 'Mods & modpacks',
       'features.f4.desc':
-        'Built-in Modrinth and CurseForge browser for mods, resource packs, and shaders. Source-available on GitHub for view-only inspection (All Rights Reserved).',
+        'Built-in Modrinth and CurseForge browser for mods, resource packs, and shaders with automatic dependency resolution.',
+      'news.heading': 'News & updates',
+      'news.subtitle':
+        'Live release changelog and announcements — automatically synced from the official Vesper release channel.',
+      'news.syncing': 'Syncing releases…',
+      'news.synced': 'Up to date',
+      'specs.s1.kicker': 'Architecture',
+      'specs.s1.title': 'Native Go + WebView',
+      'specs.s1.desc':
+        'Zero Electron bloat in RAM. The launcher starts in a fraction of a second and stays light while you play.',
+      'specs.s2.kicker': 'Java & runtime',
+      'specs.s2.title': 'Automatic environment',
+      'specs.s2.desc':
+        'Automatically fetches the required Java version (8, 17, 21) for your Minecraft build and verifies file integrity.',
+      'specs.s3.kicker': 'Multiplayer & skins',
+      'specs.s3.title': 'Play with friends',
+      'specs.s3.desc':
+        'Friends list, quick world join, and Vesper native skin system built directly into the launcher.',
       'download.title': 'Ready to launch?',
       'download.desc':
-        'Choose your platform. Automatic updates and built-in Java runtime detection included.',
+        'Choose your platform and preferred package format. Automatic updates and built-in Java runtime detection included.',
       'download.allReleases': 'All GitHub releases →',
+      'download.btn.download': 'Download',
       'footer.disclaimer': 'Not an official Mojang product.',
       'footer.mist': 'Effect:',
       'footer.mistOn': 'on',
@@ -113,14 +157,31 @@
 
   let currentLang = 'ru';
 
+  function formatCleanVersion(tag) {
+    return String(tag || RELEASE_FALLBACK_VERSION).replace(/^v/i, '');
+  }
+
   function syncReleaseTagText() {
     const heroBadge = document.getElementById('release-version-badge');
     const downloadTag = document.getElementById('download-release-tag');
-    if (heroBadge) heroBadge.textContent = activeReleaseTag;
+    const syncStatus = document.getElementById('news-sync-status');
+    const updatedAtEl = document.getElementById('download-updated-at');
+    const cleanVer = formatCleanVersion(activeReleaseTag);
+
+    if (heroBadge) {
+      heroBadge.textContent = currentLang === 'ru' ? `Версия ${cleanVer}` : `Version ${cleanVer}`;
+    }
     if (downloadTag) {
-      downloadTag.textContent = currentLang === 'ru'
-        ? `РЕЛИЗ ${activeReleaseTag}`
-        : `RELEASE ${activeReleaseTag}`;
+      downloadTag.textContent = currentLang === 'ru' ? `Версия ${cleanVer}` : `Version ${cleanVer}`;
+    }
+    if (syncStatus && syncStatus.dataset.synced === '1') {
+      syncStatus.textContent = `${translations[currentLang]['news.synced']} · ${cleanVer}`;
+    }
+    if (updatedAtEl && activeReleaseDate) {
+      updatedAtEl.textContent =
+        currentLang === 'ru'
+          ? `Обновлено: ${activeReleaseDate}`
+          : `Updated: ${activeReleaseDate}`;
     }
   }
 
@@ -145,6 +206,7 @@
     });
 
     syncReleaseTagText();
+    renderNews(cachedNewsItems);
     syncMistLabel();
   }
 
@@ -194,60 +256,181 @@
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
+  function renderNews(items) {
+    const grid = document.getElementById('news-grid');
+    if (!grid || !Array.isArray(items) || items.length === 0) return;
+
+    grid.textContent = '';
+    items.slice(0, 3).forEach((item) => {
+      const card = document.createElement('article');
+      card.className = 'news-card';
+
+      const meta = document.createElement('div');
+      meta.className = 'news-card-meta';
+
+      const tag = document.createElement('span');
+      tag.className = 'news-tag';
+      tag.textContent = item.tag || (currentLang === 'ru' ? 'Релиз' : 'Release');
+
+      const date = document.createElement('span');
+      date.className = 'news-date';
+      date.textContent = item.date || '';
+
+      meta.append(tag, date);
+
+      const title = document.createElement('h3');
+      title.className = 'news-card-title';
+      title.textContent = item.title || '';
+
+      const desc = document.createElement('p');
+      desc.className = 'news-card-desc';
+      desc.textContent = item.desc || '';
+
+      card.append(meta, title, desc);
+      grid.appendChild(card);
+    });
+  }
+
+  function extractReleaseSummary(body) {
+    if (!body) return '';
+    const lines = body
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^[-*•#\s]+/, '').trim())
+      .filter((l) => l.length > 8 && !/^https?:\/\//i.test(l));
+    return lines.slice(0, 2).join(' · ').slice(0, 190);
+  }
+
   async function hydrateLatestRelease() {
     try {
-      const resp = await fetch(LATEST_RELEASE_API, {
-        headers: { Accept: 'application/vnd.github+json' },
-      });
-      if (!resp.ok) return;
-      const release = await resp.json();
-      if (release?.tag_name) {
-        activeReleaseTag = release.tag_name;
-        syncReleaseTagText();
+      const [releasesResp, manifestResp] = await Promise.allSettled([
+        fetch(RELEASES_LIST_API, { headers: { Accept: 'application/vnd.github+json' } }),
+        fetch(LATEST_MANIFEST_URL, { cache: 'no-store' }),
+      ]);
+
+      let releases = [];
+      if (releasesResp.status === 'fulfilled' && releasesResp.value.ok) {
+        const parsed = await releasesResp.value.json();
+        if (Array.isArray(parsed)) {
+          releases = parsed.filter((r) => !r.draft);
+        }
       }
 
-      const byName = new Map();
-      (release?.assets || []).forEach((asset) => {
-        if (asset?.name && asset?.browser_download_url) {
-          byName.set(asset.name, asset);
-        }
-      });
+      let manifest = null;
+      if (manifestResp.status === 'fulfilled' && manifestResp.value.ok) {
+        manifest = await manifestResp.value.json();
+      }
 
-      const mapping = {
-        'windows-exe': 'VesperLauncher-windows-amd64.exe',
-        'windows-zip': 'VesperLauncher-windows-amd64.zip',
-        'darwin-arm64': 'VesperLauncher-darwin-arm64.dmg',
-        'darwin-amd64': 'VesperLauncher-darwin-amd64.dmg',
-        'linux-appimage': 'VesperLauncher-linux-amd64.AppImage',
-        'linux-bin': 'VesperLauncher-linux-amd64',
-        'linux-tgz': 'VesperLauncher-linux-amd64.tar.gz',
+      const latestRelease = releases[0] || null;
+      if (manifest?.version) {
+        activeReleaseTag = manifest.version;
+      } else if (latestRelease?.tag_name) {
+        activeReleaseTag = latestRelease.tag_name;
+      }
+
+      if (manifest?.release_date) {
+        activeReleaseDate = manifest.release_date;
+      } else if (latestRelease?.published_at) {
+        activeReleaseDate = latestRelease.published_at.slice(0, 10);
+      }
+
+      const syncStatus = document.getElementById('news-sync-status');
+      if (syncStatus) syncStatus.dataset.synced = '1';
+      syncReleaseTagText();
+
+      // Resolve each OS/format from the newest release that contains it (prevents 404s if a release omitted a platform)
+      const matchers = {
+        'windows-exe': (name) => /^VesperLauncher-windows-amd64\.exe$/i.test(name),
+        'windows-zip': (name) => /^VesperLauncher-windows-amd64\.zip$/i.test(name),
+        'darwin-arm64': (name) => /^VesperLauncher-darwin-arm64\.dmg$/i.test(name),
+        'darwin-amd64': (name) => /^VesperLauncher-darwin-amd64\.dmg$/i.test(name),
+        'darwin-zip': (name) => /^VesperLauncher-darwin.*\.zip$/i.test(name),
+        'linux-appimage': (name) => /\.AppImage$/i.test(name),
+        'linux-deb': (name) => /\.deb$/i.test(name),
+        'linux-tgz': (name) => /^VesperLauncher-linux-amd64\.tar\.gz$/i.test(name),
+        'linux-bin': (name) => /^VesperLauncher-linux-amd64$/i.test(name),
       };
 
-      const debAsset = (release?.assets || []).find((a) => /\.deb$/i.test(a?.name || ''));
-      if (debAsset?.browser_download_url) {
-        document.querySelectorAll('[data-asset="linux-deb"]').forEach((link) => {
-          link.href = debAsset.browser_download_url;
+      Object.entries(matchers).forEach(([key, testFn]) => {
+        let foundAsset = null;
+        let foundTag = '';
+        for (const rel of releases) {
+          const hit = (rel.assets || []).find((a) => a?.name && testFn(a.name));
+          if (hit?.browser_download_url) {
+            foundAsset = hit;
+            foundTag = rel.tag_name || '';
+            break;
+          }
+        }
+
+        const links = document.querySelectorAll(`[data-asset="${key}"]`);
+        const sizeBadges = document.querySelectorAll(`[data-asset-size="${key}"]`);
+
+        if (foundAsset) {
+          links.forEach((link) => {
+            link.href = foundAsset.browser_download_url;
+            link.classList.remove('is-unavailable');
+            link.removeAttribute('aria-disabled');
+          });
+          if (key === primaryHeroKey && heroDownloadBtn) {
+            heroDownloadBtn.href = foundAsset.browser_download_url;
+          }
+          const mb = formatMb(foundAsset.size);
+          const tagSuffix =
+            foundTag && latestRelease?.tag_name && foundTag !== latestRelease.tag_name
+              ? `${formatCleanVersion(foundTag)} · `
+              : '';
+          sizeBadges.forEach((el) => {
+            el.textContent = `${tagSuffix}${mb}`.trim();
+          });
+        } else if (releases.length > 0) {
+          // Checked recent releases and this package format isn't published yet
+          links.forEach((link) => {
+            link.classList.add('is-unavailable');
+            link.setAttribute('aria-disabled', 'true');
+            link.removeAttribute('href');
+          });
+          sizeBadges.forEach((el) => {
+            el.textContent = currentLang === 'ru' ? 'Скоро' : 'Soon';
+          });
+        }
+      });
+
+      // Build auto-updated News cards from manifest.news + GitHub releases
+      const newsItems = [];
+      if (Array.isArray(manifest?.news)) {
+        manifest.news.forEach((n) => {
+          if (n?.title || n?.text) {
+            newsItems.push({
+              tag: n.tag || (currentLang === 'ru' ? 'Новость' : 'News'),
+              date: n.date || activeReleaseDate || formatCleanVersion(activeReleaseTag),
+              title: n.title || `Vesper ${formatCleanVersion(activeReleaseTag)}`,
+              desc: n.text || '',
+            });
+          }
         });
       }
 
-      Object.entries(mapping).forEach(([key, assetName]) => {
-        const asset = byName.get(assetName);
-        if (!asset) return;
-        document.querySelectorAll(`[data-asset="${key}"]`).forEach((link) => {
-          link.href = asset.browser_download_url;
+      releases.forEach((rel) => {
+        if (newsItems.length >= 3) return;
+        const summary = extractReleaseSummary(rel.body);
+        newsItems.push({
+          tag: currentLang === 'ru' ? 'Релиз' : 'Release',
+          date: formatCleanVersion(rel.tag_name),
+          title: rel.name || `Vesper ${formatCleanVersion(rel.tag_name)}`,
+          desc:
+            summary ||
+            (currentLang === 'ru'
+              ? 'Обновление стабильности, оптимизация запуска и актуальные сборки для поддерживаемых ОС.'
+              : 'Stability improvements, launch optimizations, and updated builds for supported platforms.'),
         });
-        if (key === primaryHeroKey && heroDownloadBtn) {
-          heroDownloadBtn.href = asset.browser_download_url;
-        }
-        const sizeLabel = document.querySelector(`[data-size-target="${key}"]`);
-        const mb = formatMb(asset.size);
-        if (sizeLabel && mb && !sizeLabel.dataset.hasSize) {
-          sizeLabel.textContent = `${sizeLabel.textContent} · ${mb}`;
-          sizeLabel.dataset.hasSize = '1';
-        }
       });
+
+      if (newsItems.length > 0) {
+        cachedNewsItems = newsItems;
+        renderNews(cachedNewsItems);
+      }
     } catch {
-      // Static latest redirect URLs stay active even if GitHub API is rate-limited.
+      // Static fallback content and latest redirect URLs stay active if offline.
     }
   }
 
@@ -391,9 +574,9 @@
     reveals.forEach((el) => el.classList.add('is-visible'));
   }
 
-  // Tactile cursor spotlight & subtle 3D tilt on launcher window
+  // Subtle 3D tilt on launcher window
   const motionReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const spotlightEls = document.querySelectorAll('.launcher-window, .feature-card');
+  const spotlightEls = document.querySelectorAll('.launcher-window');
   spotlightEls.forEach((el) => {
     el.addEventListener('pointermove', (e) => {
       const rect = el.getBoundingClientRect();
